@@ -1092,10 +1092,6 @@ Position: Named
 ### -ReasoningPersistentDeadline
 Enables [persistent reasoning (beta)](https://developers.openai.com/api/docs/guides/persistent-reasoning) on supporting models such as `gpt-6.3-astra`. The only deadline currently supported is `24h`. The model can finish earlier. Queue time and time spent waiting for tools count toward the deadline. Persistent reasoning can increase token usage and cost.
 
-Enable the clock explicitly. Omit `-ReasoningEffort`, `-Conversation`, and `-Truncation`. The computer use switch sets truncation automatically and cannot be combined with persistent reasoning. Multi-agent requests are unsupported. For long tasks, specify `-Background` to avoid client timeouts. The deadline does not change `-TimeoutSec`.
-
-Repeat the reasoning settings and tools when continuing a turn. Use `-PreviousResponseId` for a stored response. For stateless HTTP, specify `-Store $false -Include reasoning.encrypted_content` from the first request and preserve the full ordered history. The latest `reasoning_deadline` item gives the UTC cutoff. Returning a tool result does not reset it. If the deadline expires, check `incomplete_details.reason` for `reasoning_deadline_exceeded`.
-
 ```yaml
 Type: String
 Required: False
