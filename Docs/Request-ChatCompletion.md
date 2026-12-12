@@ -160,7 +160,7 @@ Position: Named
 
 ### -Model
 The name of model to use.
-The default value is `gpt-6-luna`. To use GPT-6.3 Astra, specify `-Model gpt-6.3-astra`.
+The default value is `gpt-6-luna`.
 
 ```yaml
 Type: String

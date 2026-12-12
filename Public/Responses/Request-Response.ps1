@@ -91,8 +91,6 @@ function Request-Response {
         #region Video input
         [Parameter()]
         [ValidateNotNullOrEmpty()]
-        [ValidateLength(1, 64)]
-        [ValidatePattern('\Afile[a-zA-Z0-9_-]*\z', Options = 'None')]
         [string[]]$VideoFileId,
         #endregion Video input
 
