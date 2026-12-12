@@ -18246,7 +18246,7 @@ violence/graphic : False</dev:code>
       </maml:description>
     </command:details>
     <maml:description>
-      <maml:para>Creates a model response. Provide text, images, files, or uploaded video references to generate text or JSON outputs.</maml:para>
+      <maml:para>Creates a model response. Provide text, audio, images, files, or uploaded video references to generate text or JSON outputs.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -18426,6 +18426,31 @@ You can speciy a list of the local file path, the URL of the file or the ID of t
           <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
           <dev:type>
             <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="input_audio">
+          <maml:name>InputAudio</maml:name>
+          <maml:description>
+            <maml:para>One or more local audio paths or Files API IDs for a model that supports audio understanding, such as `gpt-6.3-astra`. Recordings appear in the user message in the supplied order, before the question. Existing local paths take precedence over file IDs. Remote URLs are unsupported.</maml:para>
+            <maml:para>Local WAV, MP3, M4A, WebM, Ogg, and raw PCM files are sent as inline Base64 data URLs and retained in local history. For large recordings, upload with `Add-OpenAIFile -Purpose user_data` and pass the file ID. The API enforces a 20-minute limit per recording, 50 MiB per complete data URL, 100 MiB per uploaded recording, and 64 MiB of decoded audio across the request, including earlier turns and tool results.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>InputAudioSampleRate</maml:name>
+          <maml:description>
+            <maml:para>Sample rate in Hz (8000 to 48000) for mono, signed 16-bit little-endian raw PCM. Required for local `.pcm` files and uploaded raw PCM. When supplied, this rate applies to every file ID in `-InputAudio` and all local `.pcm` files. Local container formats use their embedded metadata. Send uploaded container files in a separate request when specifying a PCM rate.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
@@ -19830,6 +19855,31 @@ You can speciy a list of the local file path, the URL of the file or the ID of t
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="input_audio">
+        <maml:name>InputAudio</maml:name>
+        <maml:description>
+          <maml:para>One or more local audio paths or Files API IDs for a model that supports audio understanding, such as `gpt-6.3-astra`. Recordings appear in the user message in the supplied order, before the question. Existing local paths take precedence over file IDs. Remote URLs are unsupported.</maml:para>
+          <maml:para>Local WAV, MP3, M4A, WebM, Ogg, and raw PCM files are sent as inline Base64 data URLs and retained in local history. For large recordings, upload with `Add-OpenAIFile -Purpose user_data` and pass the file ID. The API enforces a 20-minute limit per recording, 50 MiB per complete data URL, 100 MiB per uploaded recording, and 64 MiB of decoded audio across the request, including earlier turns and tool results.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>InputAudioSampleRate</maml:name>
+        <maml:description>
+          <maml:para>Sample rate in Hz (8000 to 48000) for mono, signed 16-bit little-endian raw PCM. Required for local `.pcm` files and uploaded raw PCM. When supplied, this rate applies to every file ID in `-InputAudio` and all local `.pcm` files. Local container formats use their embedded metadata. Send uploaded container files in a separate request when specifying a PCM rate.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
         <maml:name>VideoFileId</maml:name>
         <maml:description>
@@ -21114,6 +21164,16 @@ PS C:\&gt; $FollowUp = Request-Response -Model 'gpt-6.3-astra' -Message 'When di
 PS C:\&gt; $FollowUp.output_text</dev:code>
         <dev:remarks>
           <maml:para>Keep the uploaded file available for follow-up questions. To ask about multiple videos, pass their file IDs as an array to `-VideoFileId`.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>---------------- Example 7: Analyze recordings ----------------</maml:title>
+        <dev:code>PS C:\&gt; $Audio = Add-OpenAIFile -File 'meeting.m4a' -Purpose user_data
+PS C:\&gt; $Response = Request-Response -Model 'gpt-6.3-astra' -InputAudio 'intro.mp3', $Audio.id -Message 'Compare the background sounds in these recordings.'
+PS C:\&gt; $Response.output_text
+PS C:\&gt; Request-Response -Model 'gpt-6.3-astra' -InputAudio 'sample.pcm' -InputAudioSampleRate 16000 -Message 'What can you hear?'</dev:code>
+        <dev:remarks>
+          <maml:para>Keep the uploaded recording available for follow-up questions and remove it with `Remove-OpenAIFile` when finished.</maml:para>
         </dev:remarks>
       </command:example>
     </command:examples>

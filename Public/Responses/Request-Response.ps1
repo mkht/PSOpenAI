@@ -77,6 +77,17 @@ function Request-Response {
         [string[]]$Files,
         #endregion File input
 
+        #region Audio input
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [Alias('input_audio')]
+        [string[]]$InputAudio,
+
+        [Parameter()]
+        [ValidateRange(8000, 48000)]
+        [int]$InputAudioSampleRate,
+        #endregion Audio input
+
         #region Video input
         [Parameter()]
         [ValidateNotNullOrEmpty()]
@@ -1150,6 +1161,36 @@ function Request-Response {
             type    = 'message'
             role    = 'user'
             content = @()
+        }
+
+        # Put recordings before the question so subsequent prompts can reuse the prefix.
+        foreach ($audio in $InputAudio) {
+            $audioPart = @{ type = 'input_audio' }
+            if (Test-Path -LiteralPath $audio -PathType Leaf) {
+                $extension = [System.IO.Path]::GetExtension($audio).ToLowerInvariant()
+                $isPcm = $extension -eq '.pcm'
+                if ($isPcm -and -not $InputAudioSampleRate) {
+                    throw 'Raw PCM audio requires InputAudioSampleRate.'
+                }
+                if ($extension -notin ('.wav', '.mp3', '.m4a', '.webm', '.ogg', '.pcm')) {
+                    throw "Unsupported audio extension '$extension'. Use WAV, MP3, M4A, WebM, Ogg, or PCM."
+                }
+                # The shared MIME table handles the other containers. WebM here is audio.
+                $mimeType = if ($isPcm) { 'audio/pcm' } else { 'audio/webm' }
+                $audioPart.audio_url = Convert-FileToDataURL -File $audio -DefaultMimeType $mimeType -ErrorAction Stop
+            }
+            elseif ($audio -cmatch '\Afile[-_][a-zA-Z0-9_-]+\z') {
+                $audioPart.file_id = $audio
+                $isPcm = $PSBoundParameters.ContainsKey('InputAudioSampleRate')
+            }
+            else {
+                throw 'InputAudio requires a local audio file or an uploaded file ID. Remote URLs are not supported.'
+            }
+
+            if ($isPcm) {
+                $audioPart.format = @{ type = 'audio/pcm'; sample_rate = $InputAudioSampleRate }
+            }
+            $usermsg.content += [pscustomobject]$audioPart
         }
 
         # Text message

@@ -28,6 +28,8 @@ Request-Response
     [-Images <String[]>]
     [-ImageDetail <String>]
     [-Files <String[]>]
+    [-InputAudio <String[]>]
+    [-InputAudioSampleRate <Int32>]
     [-VideoFileId <String[]>]
     [-ToolChoice <Object>]
     [-MaxToolCalls <Int32>]
@@ -132,7 +134,7 @@ Request-Response
 ```
 
 ## DESCRIPTION
-Creates a model response. Provide text, images, files, or uploaded video references to generate text or JSON outputs.
+Creates a model response. Provide text, audio, images, files, or uploaded video references to generate text or JSON outputs.
 
 ## EXAMPLES
 
@@ -173,6 +175,16 @@ PS C:\> $FollowUp.output_text
 ```
 
 Keep the uploaded file available for follow-up questions. To ask about multiple videos, pass their file IDs as an array to `-VideoFileId`.
+
+### Example 7: Analyze recordings
+```powershell
+PS C:\> $Audio = Add-OpenAIFile -File 'meeting.m4a' -Purpose user_data
+PS C:\> $Response = Request-Response -Model 'gpt-6.3-astra' -InputAudio 'intro.mp3', $Audio.id -Message 'Compare the background sounds in these recordings.'
+PS C:\> $Response.output_text
+PS C:\> Request-Response -Model 'gpt-6.3-astra' -InputAudio 'sample.pcm' -InputAudioSampleRate 16000 -Message 'What can you hear?'
+```
+
+Keep the uploaded recording available for follow-up questions and remove it with `Remove-OpenAIFile` when finished.
 
 ## PARAMETERS
 
@@ -310,6 +322,27 @@ You can speciy a list of the local file path, the URL of the file or the ID of t
 
 ```yaml
 Type: String[]
+Required: False
+Position: Named
+```
+
+### -InputAudio
+One or more local audio paths or Files API IDs for a model that supports audio understanding, such as `gpt-6.3-astra`. Recordings appear in the user message in the supplied order, before the question. Existing local paths take precedence over file IDs. Remote URLs are unsupported.
+
+Local WAV, MP3, M4A, WebM, Ogg, and raw PCM files are sent as inline Base64 data URLs and retained in local history. For large recordings, upload with `Add-OpenAIFile -Purpose user_data` and pass the file ID. The API enforces a 20-minute limit per recording, 50 MiB per complete data URL, 100 MiB per uploaded recording, and 64 MiB of decoded audio across the request, including earlier turns and tool results.
+
+```yaml
+Type: String[]
+Aliases: input_audio
+Required: False
+Position: Named
+```
+
+### -InputAudioSampleRate
+Sample rate in Hz (8000 to 48000) for mono, signed 16-bit little-endian raw PCM. Required for local `.pcm` files and uploaded raw PCM. When supplied, this rate applies to every file ID in `-InputAudio` and all local `.pcm` files. Local container formats use their embedded metadata. Send uploaded container files in a separate request when specifying a PCM rate.
+
+```yaml
+Type: Int32
 Required: False
 Position: Named
 ```

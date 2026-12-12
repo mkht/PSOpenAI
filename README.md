@@ -171,6 +171,13 @@ This code outputs answer from model like this.
 Quantum physics is a branch of science that deals with the behavior of ...
 ```
 
+Use `-InputAudio` to analyze local recordings or audio file IDs. The model can identify speech, music, and background sounds.
+
+```PowerShell
+$Response = Request-Response -Model 'gpt-6.3-astra' -InputAudio 'meeting.m4a' -Message 'What interrupted the speaker?'
+$Response.output_text
+```
+
 Upload a video with `Add-OpenAIFile`, then use `-UseVideoReadTool` and the returned file ID to ask about the clip.
 
 ```PowerShell

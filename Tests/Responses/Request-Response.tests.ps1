@@ -694,6 +694,70 @@ Describe 'Request-Response' {
             Should -InvokeVerifiable
         }
 
+        It 'Preserves mixed audio sources before text and other media' {
+            $Paths = foreach ($Ext in 'wav', 'MP3', 'm4a', 'webm', 'ogg') {
+                $Path = Join-Path $TestDrive "clip.$Ext"
+                [IO.File]::WriteAllBytes($Path, [byte[]](1, 2, 3))
+                $Path
+            }
+            $Sources = @($Paths[0], 'file-recording') + $Paths[1..4]
+            $Result = Request-Response -InputAudio $Sources -Message 'Compare' -Images 'file-image' `
+                -UseVideoReadTool -VideoFileId 'file-video' -OutputRawResponse -ErrorAction Stop
+            $Parts = $Result.Body.input[0].content
+            ($Parts.type -join ',') | Should -BeExactly 'input_audio,input_audio,input_audio,input_audio,input_audio,input_audio,input_text,input_image,input_video_reference'
+            $Parts[1].file_id | Should -BeExactly 'file-recording'
+            $Parts[1].PSObject.Properties.Name | Should -Not -Contain 'audio_url'
+            $Parts[0].PSObject.Properties.Name | Should -Not -Contain 'file_id'
+            $Parts[1].PSObject.Properties.Name | Should -Not -Contain 'format'
+            ($Parts[0, 2, 3, 4, 5].audio_url -join ' ') | Should -BeExactly 'data:audio/wav;base64,AQID data:audio/mpeg;base64,AQID data:audio/mp4;base64,AQID data:audio/webm;base64,AQID data:audio/ogg;base64,AQID'
+        }
+
+        It 'Applies <Rate> Hz to PCM and file IDs only' -TestCases @(
+            @{ Rate = 8000 }
+            @{ Rate = 48000 }
+        ) {
+            param($Rate)
+
+            $Path = Join-Path $TestDrive 'clip.pcm'
+            [IO.File]::WriteAllBytes($Path, [byte[]](0, 0))
+            $Result = Request-Response -InputAudio $Path, (Join-Path $script:TestData 'voice_japanese.mp3'), 'file-pcm' `
+                -InputAudioSampleRate $Rate -OutputRawResponse -ErrorAction Stop
+            $Parts = $Result.Body.input[0].content
+            $Parts[0].audio_url | Should -BeExactly 'data:audio/pcm;base64,AAA='
+            $Parts[1].PSObject.Properties.Name | Should -Not -Contain 'format'
+            foreach ($Part in $Parts[0, 2]) {
+                $Part.format.type | Should -BeExactly 'audio/pcm'
+                $Part.format.sample_rate | Should -Be $Rate
+            }
+        }
+
+        It 'Rejects invalid audio inputs before sending a request' {
+            $Pcm = Join-Path $TestDrive 'raw.pcm'
+            [IO.File]::WriteAllBytes($Pcm, [byte[]](0, 0))
+            foreach ($Source in $Pcm, (Join-Path $TestDrive 'missing.mp3'), (Join-Path $script:TestData 'google.png'), 'https://example.com/test.mp3') {
+                { Request-Response -InputAudio $Source -ErrorAction Stop } | Should -Throw
+            }
+            foreach ($Rate in 7999, 48001) {
+                { Request-Response -InputAudio $Pcm -InputAudioSampleRate $Rate -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Request-Response'
+            }
+            Should -Invoke Invoke-OpenAIHttpRequest -ModuleName $script:ModuleName -Times 0 -Exactly -Scope It
+        }
+
+        It 'Retains audio in history for follow-ups and compaction' {
+            Mock -ModuleName $script:ModuleName Invoke-OpenAIHttpRequest -ParameterFilter {
+                $Body.input.Count -eq 1 -and $Body.input[0].content[0].type -eq 'input_audio'
+            } { '{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Japanese"}]}]}' }
+
+            $First = Request-Response -InputAudio 'file-speech' -Message 'Language?' -ErrorAction Stop
+            $First.LastUserMessage | Should -BeExactly 'Language?'
+            $Next = Request-Response -History $First.History -Message 'Summarize' -OutputRawResponse -ErrorAction Stop
+            $Compact = Request-ResponseCompaction -History $First.History -OutputRawResponse -ErrorAction Stop
+            foreach ($Request in $Next, $Compact) {
+                $Request.Body.input[0].content[0].file_id | Should -BeExactly 'file-speech'
+                $Request.Body.input[1].content[0].text | Should -BeExactly 'Japanese'
+            }
+        }
+
         It 'Combines hosted video references with text, files, images, and other tools' {
             $SecondVideoId = 'file_' + ('B' * 59)
             $Result = Request-Response -Message 'Compare the clips' -Model 'gpt-6.3-astra' `
@@ -911,6 +975,34 @@ Describe 'Request-Response' {
 
             # To avoid api rate limit
             Start-Sleep -Seconds 3
+        }
+
+        It 'Identifies the spoken language from <Source> audio input' -TestCases @(
+            @{ Source = 'inline' }
+            @{ Source = 'uploaded' }
+        ) {
+            param($Source)
+
+            $Recording = Join-Path $script:TestData 'voice_japanese.mp3'
+            $Upload = $null
+            try {
+                if ($Source -eq 'uploaded') {
+                    $Upload = Add-OpenAIFile -File $Recording -Purpose user_data -ErrorAction Stop
+                    $Upload.id | Should -Not -BeNullOrEmpty
+                    $Recording = $Upload.id
+                }
+                $Result = Request-Response -Model 'gpt-6.3-astra' -InputAudio $Recording `
+                    -Message 'Identify the spoken language. Reply only with its English name.' `
+                    -ReasoningEffort low -MaxOutputTokens 512 -Store $false -TimeoutSec 120 -ErrorAction Stop
+
+                $Result.status | Should -Be 'completed'
+                $Result.output_text.Trim() | Should -Match '^Japanese[.]?$'
+            }
+            finally {
+                if ($Upload.id) {
+                    Remove-OpenAIFile -FileId $Upload.id -ErrorAction Stop
+                }
+            }
         }
 
         It 'Reads uploaded video frames in chronological order' {
