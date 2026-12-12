@@ -28,6 +28,7 @@ Request-Response
     [-Images <String[]>]
     [-ImageDetail <String>]
     [-Files <String[]>]
+    [-VideoFileId <String[]>]
     [-ToolChoice <Object>]
     [-MaxToolCalls <Int32>]
     [-ParallelToolCalls <Boolean>]
@@ -48,6 +49,7 @@ Request-Response
     [-WebSearchUserLocationCountry <String>]
     [-WebSearchUserLocationRegion <String>]
     [-WebSearchUserLocationTimeZone <String>]
+    [-UseVideoReadTool]
     [-UseComputerUseTool]
     [-ComputerUseEnvironment <String>]
     [-ComputerUseDisplayHeight <Int32>]
@@ -130,7 +132,7 @@ Request-Response
 ```
 
 ## DESCRIPTION
-Creates a model response. Provide text or image inputs to generate text or JSON outputs.
+Creates a model response. Provide text, images, files, or uploaded video references to generate text or JSON outputs.
 
 ## EXAMPLES
 
@@ -161,6 +163,16 @@ PS C:\> Request-Response "Tell me a recent top 3 tech news." -UseWebSearchTool -
 ```powershell
 PS C:\> Request-Response "Implement Zeller's congruence in PowerShell." -Stream | Write-Host -NoNewline
 ```
+
+### Example 6: Analyze an uploaded video
+```powershell
+PS C:\> $Video = Add-OpenAIFile -File 'clip.mp4' -Purpose user_data
+PS C:\> $Response = Request-Response -Model 'gpt-6.3-astra' -Message 'Summarize the clip.' -UseVideoReadTool -VideoFileId $Video.id
+PS C:\> $FollowUp = Request-Response -Model 'gpt-6.3-astra' -Message 'When did that happen?' -UseVideoReadTool -History $Response.History
+PS C:\> $FollowUp.output_text
+```
+
+Keep the uploaded file available for follow-up questions. To ask about multiple videos, pass their file IDs as an array to `-VideoFileId`.
 
 ## PARAMETERS
 
@@ -295,6 +307,15 @@ Default value: auto
 ### -Files
 A file input to the model.  
 You can speciy a list of the local file path, the URL of the file or the ID of the file to be uploaded.
+
+```yaml
+Type: String[]
+Required: False
+Position: Named
+```
+
+### -VideoFileId
+One or more Files API IDs for videos uploaded with purpose `user_data`. Each ID starts with lowercase `file`, uses only ASCII letters, digits, hyphens, or underscores, and is at most 64 characters long. Upload local videos with `Add-OpenAIFile` and pass the returned IDs in the desired order. Requires `-UseVideoReadTool`.
 
 ```yaml
 Type: String[]
@@ -483,6 +504,17 @@ The IANA timezone of the user, e.g. `America/Los_Angeles`.
 
 ```yaml
 Type: String
+Required: False
+Position: Named
+```
+
+### -UseVideoReadTool
+Enables server-side video reading with a model that supports it, such as `gpt-6.3-astra`. Supply `-VideoFileId` for new videos. For follow-up questions, specify the switch again and pass `-History` or the ID of a stored response through `-PreviousResponseId`.
+
+Use `-History` in place of `-Conversation`. Background requests require explicit `-Store $false` and use `-History` for prior turns in place of `-PreviousResponseId`. Omit any `video_read` entry in `-CustomTools` when using this switch.
+
+```yaml
+Type: SwitchParameter
 Required: False
 Position: Named
 ```

@@ -18246,7 +18246,7 @@ violence/graphic : False</dev:code>
       </maml:description>
     </command:details>
     <maml:description>
-      <maml:para>Creates a model response. Provide text or image inputs to generate text or JSON outputs.</maml:para>
+      <maml:para>Creates a model response. Provide text, images, files, or uploaded video references to generate text or JSON outputs.</maml:para>
     </maml:description>
     <command:syntax>
       <command:syntaxItem>
@@ -18422,6 +18422,18 @@ Instructions that the model should follow.</maml:para>
           <maml:description>
             <maml:para>A file input to the model.
 You can speciy a list of the local file path, the URL of the file or the ID of the file to be uploaded.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+          <dev:type>
+            <maml:name>String[]</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>VideoFileId</maml:name>
+          <maml:description>
+            <maml:para>One or more Files API IDs for videos uploaded with purpose `user_data`. Each ID starts with lowercase `file`, uses only ASCII letters, digits, hyphens, or underscores, and is at most 64 characters long. Upload local videos with `Add-OpenAIFile` and pass the returned IDs in the desired order. Requires `-UseVideoReadTool`.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
           <dev:type>
@@ -18672,6 +18684,18 @@ You can speciy a list of the local file path, the URL of the file or the ID of t
             <maml:uri />
           </dev:type>
           <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>UseVideoReadTool</maml:name>
+          <maml:description>
+            <maml:para>Enables server-side video reading with a model that supports it, such as `gpt-6.3-astra`. Supply `-VideoFileId` for new videos. For follow-up questions, specify the switch again and pass `-History` or the ID of a stored response through `-PreviousResponseId`.</maml:para>
+            <maml:para>Use `-History` in place of `-Conversation`. Background requests require explicit `-Store $false` and use `-History` for prior turns in place of `-PreviousResponseId`. Omit any `video_read` entry in `-CustomTools` when using this switch.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>False</dev:defaultValue>
         </command:parameter>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
           <maml:name>UseComputerUseTool</maml:name>
@@ -19806,6 +19830,18 @@ You can speciy a list of the local file path, the URL of the file or the ID of t
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
       </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>VideoFileId</maml:name>
+        <maml:description>
+          <maml:para>One or more Files API IDs for videos uploaded with purpose `user_data`. Each ID starts with lowercase `file`, uses only ASCII letters, digits, hyphens, or underscores, and is at most 64 characters long. Upload local videos with `Add-OpenAIFile` and pass the returned IDs in the desired order. Requires `-UseVideoReadTool`.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String[]</command:parameterValue>
+        <dev:type>
+          <maml:name>String[]</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="tool_choice">
         <maml:name>ToolChoice</maml:name>
         <maml:description>
@@ -20045,6 +20081,19 @@ You can speciy a list of the local file path, the URL of the file or the ID of t
           <maml:uri />
         </dev:type>
         <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>UseVideoReadTool</maml:name>
+        <maml:description>
+          <maml:para>Enables server-side video reading with a model that supports it, such as `gpt-6.3-astra`. Supply `-VideoFileId` for new videos. For follow-up questions, specify the switch again and pass `-History` or the ID of a stored response through `-PreviousResponseId`.</maml:para>
+          <maml:para>Use `-History` in place of `-Conversation`. Background requests require explicit `-Store $false` and use `-History` for prior turns in place of `-PreviousResponseId`. Omit any `video_read` entry in `-CustomTools` when using this switch.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
       </command:parameter>
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
         <maml:name>UseComputerUseTool</maml:name>
@@ -21055,6 +21104,16 @@ Making sauerkraut is a simple process that involves fermenting cabbage. ...</dev
         <dev:code>PS C:\&gt; Request-Response "Implement Zeller's congruence in PowerShell." -Stream | Write-Host -NoNewline</dev:code>
         <dev:remarks>
           <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>------------- Example 6: Analyze an uploaded video -------------</maml:title>
+        <dev:code>PS C:\&gt; $Video = Add-OpenAIFile -File 'clip.mp4' -Purpose user_data
+PS C:\&gt; $Response = Request-Response -Model 'gpt-6.3-astra' -Message 'Summarize the clip.' -UseVideoReadTool -VideoFileId $Video.id
+PS C:\&gt; $FollowUp = Request-Response -Model 'gpt-6.3-astra' -Message 'When did that happen?' -UseVideoReadTool -History $Response.History
+PS C:\&gt; $FollowUp.output_text</dev:code>
+        <dev:remarks>
+          <maml:para>Keep the uploaded file available for follow-up questions. To ask about multiple videos, pass their file IDs as an array to `-VideoFileId`.</maml:para>
         </dev:remarks>
       </command:example>
     </command:examples>

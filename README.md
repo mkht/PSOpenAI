@@ -171,6 +171,14 @@ This code outputs answer from model like this.
 Quantum physics is a branch of science that deals with the behavior of ...
 ```
 
+Upload a video with `Add-OpenAIFile`, then use `-UseVideoReadTool` and the returned file ID to ask about the clip.
+
+```PowerShell
+$Video = Add-OpenAIFile -File 'clip.mp4' -Purpose user_data
+$Response = Request-Response -Model 'gpt-6.3-astra' -Message 'Summarize the clip.' -UseVideoReadTool -VideoFileId $Video.id
+$Response.output_text
+```
+
 ### Chat Completions
 
 The previous standard for generating text is the Chat Completions API. You can use that API to generate text from the model with the code below.  

@@ -77,6 +77,14 @@ function Request-Response {
         [string[]]$Files,
         #endregion File input
 
+        #region Video input
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [ValidateLength(1, 64)]
+        [ValidatePattern('\Afile[a-zA-Z0-9_-]*\z', Options = 'None')]
+        [string[]]$VideoFileId,
+        #endregion Video input
+
         #region Tools
         [Parameter()]
         [Alias('tool_choice')]
@@ -173,6 +181,11 @@ function Request-Response {
         [Parameter()]
         [string]$WebSearchUserLocationTimeZone,
         #endregion Web Search
+
+        #region Video Read
+        [Parameter()]
+        [switch]$UseVideoReadTool,
+        #endregion Video Read
 
         #region Computer use
         [Parameter()]
@@ -561,6 +574,26 @@ function Request-Response {
     )
 
     begin {
+        if ($PSBoundParameters.ContainsKey('VideoFileId') -and -not $UseVideoReadTool) {
+            throw 'VideoFileId requires UseVideoReadTool.'
+        }
+        if ($UseVideoReadTool) {
+            if ($CustomTools.type -contains 'video_read') {
+                throw 'UseVideoReadTool cannot be combined with a video_read tool in CustomTools.'
+            }
+            if ($PSBoundParameters.ContainsKey('Conversation')) {
+                throw 'UseVideoReadTool cannot be combined with Conversation. Use History for local conversation history.'
+            }
+            if ($Background) {
+                if (-not $PSBoundParameters.ContainsKey('Store') -or $Store) {
+                    throw 'Background mode with UseVideoReadTool requires explicit -Store $false.'
+                }
+                if ($PSBoundParameters.ContainsKey('PreviousResponseId')) {
+                    throw 'Background mode with UseVideoReadTool cannot be combined with PreviousResponseId.'
+                }
+            }
+        }
+
         # Get API context
         $OpenAIParameter = Get-OpenAIAPIParameter -EndpointName 'Responses' -Parameters $PSBoundParameters -ErrorAction Stop
 
@@ -851,6 +884,15 @@ function Request-Response {
 
             $Tools += $WebSearchTool
         }
+
+        #region Video Read
+        if ($UseVideoReadTool) {
+            $Tools += @{
+                type      = 'video_read'
+                execution = 'server'
+            }
+        }
+        #endregion Video Read
 
         #region Computer Use
         if ($UseComputerUseTool) {
@@ -1184,6 +1226,15 @@ function Request-Response {
                 }
 
                 $usermsg.content += $imageContent
+            }
+        }
+
+        # Video input
+        foreach ($videoId in $VideoFileId) {
+            $usermsg.content += [pscustomobject]@{
+                type      = 'input_video_reference'
+                execution = 'server'
+                file_id   = $videoId
             }
         }
 
