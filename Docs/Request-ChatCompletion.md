@@ -160,7 +160,7 @@ Position: Named
 
 ### -Model
 The name of model to use.
-The default value is `gpt-6-luna`.
+The default value is `gpt-6-luna`. To use GPT-6.3 Astra, specify `-Model gpt-6.3-astra`.
 
 ```yaml
 Type: String
@@ -430,7 +430,7 @@ Default value: medium
 ```
 
 ### -ReasoningEffort
-Constrains effort on reasoning for reasoning models. Supported values are `none`, `minimal`, `low`, `medium`, `high`, and `xhigh`.  
+Constrains effort on reasoning for reasoning models. Supported values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`.  
 Reducing reasoning effort can result in faster responses and fewer tokens used on reasoning in a response.
 
 ```yaml

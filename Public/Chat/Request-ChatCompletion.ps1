@@ -43,6 +43,7 @@ function Request-ChatCompletion {
             'gpt-6.1-terra',
             'gpt-6.2-astra',
             'gpt-6.2-sol',
+            'gpt-6.3-astra',
             'gpt-audio',
             'gpt-audio-mini',
             'gpt-audio-1.5',
@@ -164,7 +165,7 @@ function Request-ChatCompletion {
 
         [Parameter()]
         [Alias('reasoning_effort')]
-        [Completions('none', 'minimal', 'low', 'medium', 'high', 'xhigh')]
+        [Completions('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max')]
         [string]$ReasoningEffort,
 
         [Parameter()]
