@@ -1,5 +1,11 @@
 # Changelog
 
+### 5.3.0
+- Add `gpt-6.3-astra` support and video and audio inputs for `Request-Reposnse`
+- Support persistent reasoning for `gpt-6.3-astra`
+- Fix minor bugs.
+- Update deprecation models list.
+
 ### 5.2.0
 - Add GPT Image 2.6 models and GIF/SVG output controls.
 
