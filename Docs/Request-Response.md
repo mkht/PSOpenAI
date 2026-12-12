@@ -103,7 +103,9 @@ Request-Response
     [-Stream]
     [-StreamOutputType <String>] 
     [-Verbosity <String>]
-    [-ReasoningEffort <String>] 
+    [-ReasoningContext <String>]
+    [-ReasoningEffort <String>]
+    [-ReasoningMode <String>]
     [-ReasoningSummary <String>]
     [-MetaData <IDictionary>]
     [-MaxOutputTokens <Int32>] 
@@ -1039,8 +1041,26 @@ Position: Named
 Default value: medium
 ```
 
+### -ReasoningContext
+Controls which reasoning items the model receives on later turns. Use `current_turn` for the current turn, `all_turns` for all turns, or `auto` to let the model decide. If omitted, the model uses its default.
+
+```yaml
+Type: String
+Required: False
+Position: Named
+```
+
 ### -ReasoningEffort
 Constrains effort on reasoning for reasoning models. Supported values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`.  
+
+```yaml
+Type: String
+Required: False
+Position: Named
+```
+
+### -ReasoningMode
+Sets the reasoning execution mode, such as `standard` or `pro`. Supported modes depend on the model. If omitted, the API selects the default mode.
 
 ```yaml
 Type: String

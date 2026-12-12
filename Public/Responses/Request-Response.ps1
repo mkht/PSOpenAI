@@ -750,8 +750,14 @@ function Request-Response {
 
         # Reasoning
         $ReasoningOptions = @{}
+        if ($PSBoundParameters.ContainsKey('ReasoningContext')) {
+            $ReasoningOptions.context = $ReasoningContext
+        }
         if ($PSBoundParameters.ContainsKey('ReasoningEffort')) {
             $ReasoningOptions.effort = $ReasoningEffort
+        }
+        if ($PSBoundParameters.ContainsKey('ReasoningMode')) {
+            $ReasoningOptions.mode = $ReasoningMode
         }
         if ($PSBoundParameters.ContainsKey('ReasoningSummary')) {
             $ReasoningOptions.summary = $ReasoningSummary

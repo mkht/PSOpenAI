@@ -663,6 +663,24 @@ Describe 'Request-Response' {
             $Result.History[3].Role | Should -Be 'assistant'
         }
 
+        It 'Sends only the requested reasoning settings for <CaseName>' -TestCases @(
+            @{ CaseName = 'context alone'; Options = @{ ReasoningContext = 'current_turn' }; Expected = @{ context = 'current_turn' } }
+            @{ CaseName = 'mode alone'; Options = @{ ReasoningMode = 'standard' }; Expected = @{ mode = 'standard' } }
+            @{
+                CaseName = 'combined settings'
+                Options  = @{ ReasoningContext = 'all_turns'; ReasoningMode = 'pro'; ReasoningEffort = 'high'; ReasoningSummary = 'auto' }
+                Expected = @{ context = 'all_turns'; mode = 'pro'; effort = 'high'; summary = 'auto' }
+            }
+        ) {
+            param($Options, $Expected)
+
+            $Result = Request-Response -Message 'Hello' @Options -OutputRawResponse -ErrorAction Stop
+            $Result.Body.reasoning.Count | Should -Be $Expected.Count
+            foreach ($Key in $Expected.Keys) {
+                $Result.Body.reasoning[$Key] | Should -BeExactly $Expected[$Key]
+            }
+        }
+
         It 'Batch' {
             Mock -Verifiable -ModuleName $script:ModuleName Invoke-OpenAIHttpRequest -ParameterFilter { -not $Stream } {}
             { $script:Result = Request-Response -Message 'Hello!' -AsBatch -ea Stop } | Should -Not -Throw
@@ -670,6 +688,7 @@ Describe 'Request-Response' {
             $Result.method | Should -Be 'POST'
             $Result.url | Should -Be '/v1/responses'
             $Result.body.model | Should -Be 'gpt-6-luna'
+            $Result.body.PSObject.Properties.Name | Should -Not -Contain 'reasoning'
             $Result.body.input[0].content[0].text | Should -Be 'Hello!'
         }
 
@@ -1035,6 +1054,17 @@ Describe 'Request-Response' {
             $Result.History[0].Role | Should -Be 'user'
             $Result.History[1] | Should -BeOfType [pscustomobject]
             $Result.History[1].Role | Should -Be 'assistant'
+        }
+
+        It 'Returns the requested reasoning context and mode' {
+            $Result = Request-Response -Model 'gpt-6.2-astra' -Message 'Reply with just OK.' `
+                -ReasoningContext current_turn -ReasoningMode standard -ReasoningEffort low `
+                -MaxOutputTokens 256 -Store $false -TimeoutSec 60 -ErrorAction Stop
+
+            $Result.status | Should -Be 'completed'
+            $Result.reasoning.context | Should -BeExactly 'current_turn'
+            $Result.reasoning.mode | Should -BeExactly 'standard'
+            $Result.reasoning.effort | Should -BeExactly 'low'
         }
 
         It 'Simple chat response (Full params)' {

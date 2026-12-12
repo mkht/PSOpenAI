@@ -19343,9 +19343,33 @@ Valid values are `low`, `medium`, or `high`.
           <dev:defaultValue>medium</dev:defaultValue>
         </command:parameter>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>ReasoningContext</maml:name>
+          <maml:description>
+            <maml:para>Controls which reasoning items the model receives on later turns. Use `current_turn` for the current turn, `all_turns` for all turns, or `auto` to let the model decide. If omitted, the model uses its default.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
           <maml:name>ReasoningEffort</maml:name>
           <maml:description>
             <maml:para>Constrains effort on reasoning for reasoning models. Supported values are `none`, `minimal`, `low`, `medium`, `high`, and `xhigh`.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>ReasoningMode</maml:name>
+          <maml:description>
+            <maml:para>Sets the reasoning execution mode, such as `standard` or `pro`. Supported modes depend on the model. If omitted, the API selects the default mode.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -20772,9 +20796,33 @@ Valid values are `low`, `medium`, or `high`.
         <dev:defaultValue>medium</dev:defaultValue>
       </command:parameter>
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>ReasoningContext</maml:name>
+        <maml:description>
+          <maml:para>Controls which reasoning items the model receives on later turns. Use `current_turn` for the current turn, `all_turns` for all turns, or `auto` to let the model decide. If omitted, the model uses its default.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
         <maml:name>ReasoningEffort</maml:name>
         <maml:description>
           <maml:para>Constrains effort on reasoning for reasoning models. Supported values are `none`, `minimal`, `low`, `medium`, `high`, and `xhigh`.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>ReasoningMode</maml:name>
+        <maml:description>
+          <maml:para>Sets the reasoning execution mode, such as `standard` or `pro`. Supported modes depend on the model. If omitted, the API selects the default mode.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
         <dev:type>
