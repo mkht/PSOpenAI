@@ -385,6 +385,11 @@ function Request-Response {
         [switch]$UseShellTool,
         #endregion shell
 
+        #region Clock
+        [Parameter()]
+        [switch]$UseClockTool,
+        #endregion Clock
+
         #region Apply patch
         [Parameter()]
         [switch]$UseApplyPatchTool,
@@ -474,6 +479,11 @@ function Request-Response {
         [Parameter()]
         [Completions('standard', 'pro')]
         [string]$ReasoningMode,
+
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [Completions('24h')]
+        [string]$ReasoningPersistentDeadline,
 
         [Parameter()]
         [Completions('auto', 'concise', 'detailed')]
@@ -585,6 +595,23 @@ function Request-Response {
     )
 
     begin {
+        if ($UseClockTool -and $CustomTools.type -contains 'clock') {
+            throw 'UseClockTool cannot be combined with a clock tool in CustomTools.'
+        }
+        if ($PSBoundParameters.ContainsKey('ReasoningPersistentDeadline')) {
+            if (-not $UseClockTool -and $CustomTools.type -notcontains 'clock') {
+                throw 'ReasoningPersistentDeadline requires UseClockTool or a clock tool in CustomTools.'
+            }
+            foreach ($parameterName in 'ReasoningEffort', 'Conversation', 'Truncation') {
+                if ($PSBoundParameters.ContainsKey($parameterName)) {
+                    throw "ReasoningPersistentDeadline cannot be combined with $parameterName."
+                }
+            }
+            if ($UseComputerUseTool) {
+                throw 'UseComputerUseTool sets truncation, which is incompatible with persistent reasoning.'
+            }
+        }
+
         if ($PSBoundParameters.ContainsKey('VideoFileId') -and -not $UseVideoReadTool) {
             throw 'VideoFileId requires UseVideoReadTool.'
         }
@@ -758,6 +785,11 @@ function Request-Response {
         }
         if ($PSBoundParameters.ContainsKey('ReasoningMode')) {
             $ReasoningOptions.mode = $ReasoningMode
+        }
+        if ($PSBoundParameters.ContainsKey('ReasoningPersistentDeadline')) {
+            $ReasoningOptions.experimental = @{
+                persistent = @{ deadline = $ReasoningPersistentDeadline.ToLowerInvariant() }
+            }
         }
         if ($PSBoundParameters.ContainsKey('ReasoningSummary')) {
             $ReasoningOptions.summary = $ReasoningSummary
@@ -1110,6 +1142,10 @@ function Request-Response {
                 type = 'shell'
             }
             $Tools += $ShellTool
+        }
+
+        if ($UseClockTool) {
+            $Tools += @{ type = 'clock' }
         }
 
         #region Apply Patch
