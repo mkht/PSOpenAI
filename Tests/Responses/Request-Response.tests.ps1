@@ -681,6 +681,62 @@ Describe 'Request-Response' {
             }
         }
 
+        It 'Combines persistent reasoning with other tools and reasoning options' {
+            $Result = Request-Response -Message 'Plan' -ReasoningPersistentDeadline 24H -UseClockTool `
+                -UseWebSearchTool -ReasoningSummary auto -Background -OutputRawResponse -ErrorAction Stop
+            $Result.Body.reasoning.experimental.persistent.deadline | Should -BeExactly '24h'
+            $Result.Body.reasoning.summary | Should -BeExactly 'auto'
+            $Result.Body.reasoning.ContainsKey('effort') | Should -BeFalse
+            $Result.Body.tools.type | Should -Contain 'clock'
+            $Result.Body.tools.type | Should -Contain 'web_search'
+            $Result.Body.background | Should -BeTrue
+        }
+
+        It 'Accepts a custom clock without enabling background mode' {
+            $Result = Request-Response -Message 'Plan' -ReasoningPersistentDeadline 24h `
+                -CustomTools @{ type = 'clock' } -OutputRawResponse -ErrorAction Stop
+            $Result.Body.tools | Should -HaveCount 1
+            $Result.Body.tools[0].type | Should -BeExactly 'clock'
+            $Result.Body.Contains('background') | Should -BeFalse
+        }
+
+        It 'Supports the clock independently of persistent reasoning' {
+            $Result = Request-Response -Message 'Time?' -UseClockTool -OutputRawResponse -ErrorAction Stop
+            $Result.Body.Contains('reasoning') | Should -BeFalse
+            $Result.Body.tools[0].type | Should -BeExactly 'clock'
+        }
+
+        It 'Rejects persistent reasoning with <Case> before sending' -TestCases @(
+            @{ Case = 'no clock'; Options = @{} }
+            @{ Case = 'a duplicate clock'; Options = @{ UseClockTool = $true; CustomTools = @{ type = 'clock' } } }
+            @{ Case = 'fixed effort'; Options = @{ UseClockTool = $true; ReasoningEffort = 'none' } }
+            @{ Case = 'a conversation'; Options = @{ UseClockTool = $true; Conversation = 'conv_1' } }
+            @{ Case = 'explicit truncation'; Options = @{ UseClockTool = $true; Truncation = 'disabled' } }
+            @{ Case = 'implicit truncation'; Options = @{ UseClockTool = $true; UseComputerUseTool = $true } }
+        ) {
+            param($Options)
+            { Request-Response -Message 'Plan' -ReasoningPersistentDeadline 24h @Options -ErrorAction Stop } | Should -Throw
+            Should -Invoke Invoke-OpenAIHttpRequest -ModuleName $script:ModuleName -Times 0 -Exactly -Scope It
+        }
+
+        It 'Preserves deadline and clock items when a turn runs out of time' {
+            Mock -ModuleName $script:ModuleName Invoke-OpenAIHttpRequest -ParameterFilter { -not $Stream } {
+                '{
+                  "status":"incomplete","incomplete_details":{"reason":"reasoning_deadline_exceeded"},
+                  "output":[
+                    {"type":"reasoning_deadline","id":"rd_1","deadline":"2026-12-13T00:00:00Z","reason":"activated"},
+                    {"type":"clock_call","id":"cc_1","call_id":"call_1"},
+                    {"type":"clock_call_output","id":"co_1","call_id":"call_1","output":"2026-12-12T00:00:10Z"}
+                  ]
+                }'
+            }
+            $Result = Request-Response -Message 'Plan' -UseClockTool -ReasoningPersistentDeadline 24h `
+                -WarningVariable Warnings -WarningAction SilentlyContinue -ErrorAction Stop
+            "$Warnings" | Should -Match 'reasoning_deadline_exceeded'
+            ($Result.History.type -join ',') | Should -BeExactly 'message,reasoning_deadline,clock_call,clock_call_output'
+            $Result.History[2].call_id | Should -BeExactly $Result.History[3].call_id
+        }
+
         It 'Batch' {
             Mock -Verifiable -ModuleName $script:ModuleName Invoke-OpenAIHttpRequest -ParameterFilter { -not $Stream } {}
             { $script:Result = Request-Response -Message 'Hello!' -AsBatch -ea Stop } | Should -Not -Throw
@@ -1054,6 +1110,31 @@ Describe 'Request-Response' {
             $Result.History[0].Role | Should -Be 'user'
             $Result.History[1] | Should -BeOfType [pscustomobject]
             $Result.History[1].Role | Should -Be 'assistant'
+        }
+
+        It 'Completes a persistent reasoning turn with a 24-hour deadline' {
+            $Job = Request-Response -Model 'gpt-6.3-astra' -Message 'What is 7 plus 5? Reply with the number only.' `
+                -UseClockTool -ReasoningPersistentDeadline 24h -Background -Store $false `
+                -MaxOutputTokens 1024 -TimeoutSec 30 -ErrorAction Stop
+            try {
+                $Limit = [datetime]::UtcNow.AddSeconds(90)
+                while ($Job.status -in 'queued', 'in_progress' -and [datetime]::UtcNow -lt $Limit) {
+                    Start-Sleep -Seconds 2
+                    $Job = Get-Response -ResponseId $Job.id -Primitive -TimeoutSec 20 -ErrorAction Stop
+                }
+                $Job.status | Should -Be 'completed'
+                $Job.output_text | Should -Match '12'
+                $Deadline = $Job.output | Where-Object type -EQ 'reasoning_deadline' | Select-Object -First 1
+                $Deadline.reason | Should -Be 'activated'
+                $Cutoff = [DateTimeOffset]$Deadline.deadline
+                ($Cutoff - [DateTimeOffset]$Job.created_at).TotalHours | Should -BeGreaterThan 23.9
+                ($Cutoff - [DateTimeOffset]$Job.created_at).TotalHours | Should -BeLessThan 24.1
+            }
+            finally {
+                if ($Job.status -in 'queued', 'in_progress') {
+                    Stop-Response -ResponseId $Job.id -TimeoutSec 20 -ErrorAction Stop
+                }
+            }
         }
 
         It 'Returns the requested reasoning context and mode' {

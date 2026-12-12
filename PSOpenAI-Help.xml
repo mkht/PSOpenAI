@@ -19205,6 +19205,17 @@ Possible values: `browser`, `mac`, `windows`, `ubuntu`.</maml:para>
           <dev:defaultValue>False</dev:defaultValue>
         </command:parameter>
         <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>UseClockTool</maml:name>
+          <maml:description>
+            <maml:para>Adds the hosted clock tool. OpenAI returns the current UTC time to the model. The client does not need to handle clock calls. For persistent reasoning, supply this switch or a single `clock` entry in `-CustomTools`. Do not specify both.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>False</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
           <maml:name>UseApplyPatchTool</maml:name>
           <maml:description>
             <maml:para>If you want to use the Apply Patch built-in tool, Should specify this switch as enabled.</maml:para>
@@ -19370,6 +19381,20 @@ Valid values are `low`, `medium`, or `high`.
           <maml:name>ReasoningMode</maml:name>
           <maml:description>
             <maml:para>Sets the reasoning execution mode, such as `standard` or `pro`. Supported modes depend on the model. If omitted, the API selects the default mode.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>ReasoningPersistentDeadline</maml:name>
+          <maml:description>
+            <maml:para>Enables persistent reasoning (beta) (https://developers.openai.com/api/docs/guides/persistent-reasoning)on supporting models such as `gpt-6.3-astra`. The only deadline currently supported is `24h`. The model can finish earlier. Queue time and time spent waiting for tools count toward the deadline. Persistent reasoning can increase token usage and cost.</maml:para>
+            <maml:para>Enable the clock explicitly. Omit `-ReasoningEffort`, `-Conversation`, and `-Truncation`. The computer use switch sets truncation automatically and cannot be combined with persistent reasoning. Multi-agent requests are unsupported. For long tasks, specify `-Background` to avoid client timeouts. The deadline does not change `-TimeoutSec`.</maml:para>
+            <maml:para>Repeat the reasoning settings and tools when continuing a turn. Use `-PreviousResponseId` for a stored response. For stateless HTTP, specify `-Store $false -Include reasoning.encrypted_content` from the first request and preserve the full ordered history. The latest `reasoning_deadline` item gives the UTC cutoff. Returning a tool result does not reset it. If the deadline expires, check `incomplete_details.reason` for `reasoning_deadline_exceeded`.</maml:para>
           </maml:description>
           <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
           <dev:type>
@@ -20659,6 +20684,18 @@ Possible values: `browser`, `mac`, `windows`, `ubuntu`.</maml:para>
         <dev:defaultValue>False</dev:defaultValue>
       </command:parameter>
       <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>UseClockTool</maml:name>
+        <maml:description>
+          <maml:para>Adds the hosted clock tool. OpenAI returns the current UTC time to the model. The client does not need to handle clock calls. For persistent reasoning, supply this switch or a single `clock` entry in `-CustomTools`. Do not specify both.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
         <maml:name>UseApplyPatchTool</maml:name>
         <maml:description>
           <maml:para>If you want to use the Apply Patch built-in tool, Should specify this switch as enabled.</maml:para>
@@ -20823,6 +20860,20 @@ Valid values are `low`, `medium`, or `high`.
         <maml:name>ReasoningMode</maml:name>
         <maml:description>
           <maml:para>Sets the reasoning execution mode, such as `standard` or `pro`. Supported modes depend on the model. If omitted, the API selects the default mode.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>ReasoningPersistentDeadline</maml:name>
+        <maml:description>
+          <maml:para>Enables persistent reasoning (beta) (https://developers.openai.com/api/docs/guides/persistent-reasoning)on supporting models such as `gpt-6.3-astra`. The only deadline currently supported is `24h`. The model can finish earlier. Queue time and time spent waiting for tools count toward the deadline. Persistent reasoning can increase token usage and cost.</maml:para>
+          <maml:para>Enable the clock explicitly. Omit `-ReasoningEffort`, `-Conversation`, and `-Truncation`. The computer use switch sets truncation automatically and cannot be combined with persistent reasoning. Multi-agent requests are unsupported. For long tasks, specify `-Background` to avoid client timeouts. The deadline does not change `-TimeoutSec`.</maml:para>
+          <maml:para>Repeat the reasoning settings and tools when continuing a turn. Use `-PreviousResponseId` for a stored response. For stateless HTTP, specify `-Store $false -Include reasoning.encrypted_content` from the first request and preserve the full ordered history. The latest `reasoning_deadline` item gives the UTC cutoff. Returning a tool result does not reset it. If the deadline expires, check `incomplete_details.reason` for `reasoning_deadline_exceeded`.</maml:para>
         </maml:description>
         <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
         <dev:type>
@@ -21222,6 +21273,16 @@ PS C:\&gt; $Response.output_text
 PS C:\&gt; Request-Response -Model 'gpt-6.3-astra' -InputAudio 'sample.pcm' -InputAudioSampleRate 16000 -Message 'What can you hear?'</dev:code>
         <dev:remarks>
           <maml:para>Keep the uploaded recording available for follow-up questions and remove it with `Remove-OpenAIFile` when finished.</maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>----- Example 8: Start a persistent reasoning task (beta) -----</maml:title>
+        <dev:code>PS C:\&gt; $Job = Request-Response -Model 'gpt-6.3-astra' -Message 'Schedule a round-robin tournament for six teams. Verify that every pair meets exactly once.' -ReasoningPersistentDeadline 24h -UseClockTool -Background
+PS C:\&gt; $Result = Get-Response -ResponseId $Job.id
+PS C:\&gt; $Result.status
+PS C:\&gt; $Result.output | Where-Object type -EQ 'reasoning_deadline'</dev:code>
+        <dev:remarks>
+          <maml:para>Repeat `Get-Response` while the status is `queued` or `in_progress`. Read `$Result.output_text` when the response completes. To cancel a running background response, use `$Job | Stop-Response -PassThru`.</maml:para>
         </dev:remarks>
       </command:example>
     </command:examples>
@@ -26044,6 +26105,252 @@ PS C:\&gt; $Batch.status    # cancelled</dev:code>
       <maml:navigationLink>
         <maml:linkText>https://developers.openai.com/api/docs/guides/realtime-conversations/</maml:linkText>
         <maml:uri>https://developers.openai.com/api/docs/guides/realtime-conversations/</maml:uri>
+      </maml:navigationLink>
+    </command:relatedLinks>
+  </command:command>
+  <command:command xmlns:maml="http://schemas.microsoft.com/maml/2004/10" xmlns:command="http://schemas.microsoft.com/maml/dev/command/2004/10" xmlns:dev="http://schemas.microsoft.com/maml/dev/2004/10" xmlns:MSHelp="http://msdn.microsoft.com/mshelp">
+    <command:details>
+      <command:name>Stop-Response</command:name>
+      <command:verb>Stop</command:verb>
+      <command:noun>Response</command:noun>
+      <maml:description>
+        <maml:para>Cancels a background response.</maml:para>
+      </maml:description>
+    </command:details>
+    <maml:description>
+      <maml:para>Requests cancellation of a response created with `Request-Response -Background`. The API returns the final state if the response has already finished. Use `Remove-Response` to delete a stored response.</maml:para>
+    </maml:description>
+    <command:syntax>
+      <command:syntaxItem>
+        <maml:name>Stop-Response</maml:name>
+        <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByPropertyName, ByValue)" position="0" aliases="InputObject, Id, Response, response_id">
+          <maml:name>ResponseId</maml:name>
+          <maml:description>
+            <maml:para>The ID of the background response to cancel. You can pipe a response object with an `id` property to this command.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>PassThru</maml:name>
+          <maml:description>
+            <maml:para>Returns the response from the cancellation endpoint. By default the command produces no output.</maml:para>
+          </maml:description>
+          <dev:type>
+            <maml:name>SwitchParameter</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>False</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>TimeoutSec</maml:name>
+          <maml:description>
+            <maml:para>Maximum time in seconds to wait for the cancellation request. The default is 0 (no timeout).</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>MaxRetryCount</maml:name>
+          <maml:description>
+            <maml:para>Maximum retry count for rate limits and server errors, from 0 to 100. The default is 0.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+          <dev:type>
+            <maml:name>Int32</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>ApiBase</maml:name>
+          <maml:description>
+            <maml:para>Base URL for the API. Defaults to `https://api.openai.com/v1`.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">System.Uri</command:parameterValue>
+          <dev:type>
+            <maml:name>System.Uri</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+          <maml:name>ApiKey</maml:name>
+          <maml:description>
+            <maml:para>API key as a string or secure string. Defaults to `$global:OPENAI_API_KEY` or `$env:OPENAI_API_KEY`.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">SecureString</command:parameterValue>
+          <dev:type>
+            <maml:name>SecureString</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+        <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="OrgId">
+          <maml:name>Organization</maml:name>
+          <maml:description>
+            <maml:para>Organization ID for this request.</maml:para>
+          </maml:description>
+          <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+          <dev:type>
+            <maml:name>String</maml:name>
+            <maml:uri />
+          </dev:type>
+          <dev:defaultValue>None</dev:defaultValue>
+        </command:parameter>
+      </command:syntaxItem>
+    </command:syntax>
+    <command:parameters>
+      <command:parameter required="true" variableLength="true" globbing="false" pipelineInput="True (ByPropertyName, ByValue)" position="0" aliases="InputObject, Id, Response, response_id">
+        <maml:name>ResponseId</maml:name>
+        <maml:description>
+          <maml:para>The ID of the background response to cancel. You can pipe a response object with an `id` property to this command.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>PassThru</maml:name>
+        <maml:description>
+          <maml:para>Returns the response from the cancellation endpoint. By default the command produces no output.</maml:para>
+        </maml:description>
+        <command:parameterValue required="false" variableLength="false">SwitchParameter</command:parameterValue>
+        <dev:type>
+          <maml:name>SwitchParameter</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>False</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>TimeoutSec</maml:name>
+        <maml:description>
+          <maml:para>Maximum time in seconds to wait for the cancellation request. The default is 0 (no timeout).</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>MaxRetryCount</maml:name>
+        <maml:description>
+          <maml:para>Maximum retry count for rate limits and server errors, from 0 to 100. The default is 0.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">Int32</command:parameterValue>
+        <dev:type>
+          <maml:name>Int32</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>ApiBase</maml:name>
+        <maml:description>
+          <maml:para>Base URL for the API. Defaults to `https://api.openai.com/v1`.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">System.Uri</command:parameterValue>
+        <dev:type>
+          <maml:name>System.Uri</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="none">
+        <maml:name>ApiKey</maml:name>
+        <maml:description>
+          <maml:para>API key as a string or secure string. Defaults to `$global:OPENAI_API_KEY` or `$env:OPENAI_API_KEY`.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">SecureString</command:parameterValue>
+        <dev:type>
+          <maml:name>SecureString</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+      <command:parameter required="false" variableLength="true" globbing="false" pipelineInput="false" position="named" aliases="OrgId">
+        <maml:name>Organization</maml:name>
+        <maml:description>
+          <maml:para>Organization ID for this request.</maml:para>
+        </maml:description>
+        <command:parameterValue required="true" variableLength="false">String</command:parameterValue>
+        <dev:type>
+          <maml:name>String</maml:name>
+          <maml:uri />
+        </dev:type>
+        <dev:defaultValue>None</dev:defaultValue>
+      </command:parameter>
+    </command:parameters>
+    <command:inputTypes>
+      <command:inputType>
+        <dev:type>
+          <maml:name>System.String</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para></maml:para>
+        </maml:description>
+      </command:inputType>
+      <command:inputType>
+        <dev:type>
+          <maml:name>PSOpenAI.Response</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para></maml:para>
+        </maml:description>
+      </command:inputType>
+    </command:inputTypes>
+    <command:returnValues>
+      <command:returnValue>
+        <dev:type>
+          <maml:name>PSOpenAI.Response</maml:name>
+        </dev:type>
+        <maml:description>
+          <maml:para>Returned only with `-PassThru`.</maml:para>
+        </maml:description>
+      </command:returnValue>
+    </command:returnValues>
+    <maml:alertSet>
+      <maml:alert />
+    </maml:alertSet>
+    <command:examples>
+      <command:example>
+        <maml:title>------------------- Example 1: Cancel by ID -------------------</maml:title>
+        <dev:code>PS C:\&gt; Stop-Response -ResponseId 'resp_abc123'</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+      <command:example>
+        <maml:title>-------- Example 2: Inspect the result of cancellation --------</maml:title>
+        <dev:code>PS C:\&gt; $Job = Request-Response -Model 'gpt-6.3-astra' -Message 'Check the schedule for conflicts.' -Background
+PS C:\&gt; $Result = $Job | Stop-Response -PassThru
+PS C:\&gt; $Result.status</dev:code>
+        <dev:remarks>
+          <maml:para></maml:para>
+        </dev:remarks>
+      </command:example>
+    </command:examples>
+    <command:relatedLinks>
+      <maml:navigationLink>
+        <maml:linkText>Online Version:</maml:linkText>
+        <maml:uri>https://github.com/mkht/PSOpenAI/blob/main/Docs/Stop-Response.md</maml:uri>
+      </maml:navigationLink>
+      <maml:navigationLink>
+        <maml:linkText>Cancel a response</maml:linkText>
+        <maml:uri>https://developers.openai.com/api/reference/resources/responses/methods/cancel</maml:uri>
       </maml:navigationLink>
     </command:relatedLinks>
   </command:command>

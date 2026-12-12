@@ -92,6 +92,7 @@ Request-Response
     [-ImageGenerationSize <String>]
     [-UseLocalShellTool]
     [-UseShellTool]
+    [-UseClockTool]
     [-UseApplyPatchTool]
     [-Include <String[]>]
     [-Truncation <String>]
@@ -106,6 +107,7 @@ Request-Response
     [-ReasoningContext <String>]
     [-ReasoningEffort <String>]
     [-ReasoningMode <String>]
+    [-ReasoningPersistentDeadline <String>]
     [-ReasoningSummary <String>]
     [-MetaData <IDictionary>]
     [-MaxOutputTokens <Int32>] 
@@ -187,6 +189,16 @@ PS C:\> Request-Response -Model 'gpt-6.3-astra' -InputAudio 'sample.pcm' -InputA
 ```
 
 Keep the uploaded recording available for follow-up questions and remove it with `Remove-OpenAIFile` when finished.
+
+### Example 8: Start a persistent reasoning task (beta)
+```powershell
+PS C:\> $Job = Request-Response -Model 'gpt-6.3-astra' -Message 'Schedule a round-robin tournament for six teams. Verify that every pair meets exactly once.' -ReasoningPersistentDeadline 24h -UseClockTool -Background
+PS C:\> $Result = Get-Response -ResponseId $Job.id
+PS C:\> $Result.status
+PS C:\> $Result.output | Where-Object type -EQ 'reasoning_deadline'
+```
+
+Repeat `Get-Response` while the status is `queued` or `in_progress`. Read `$Result.output_text` when the response completes. To cancel a running background response, use `$Job | Stop-Response -PassThru`.
 
 ## PARAMETERS
 
@@ -932,6 +944,15 @@ Required: False
 Position: Named
 ```
 
+### -UseClockTool
+Adds the hosted clock tool. OpenAI returns the current UTC time to the model. The client does not need to handle clock calls. For persistent reasoning, supply this switch or a single `clock` entry in `-CustomTools`. Do not specify both.
+
+```yaml
+Type: SwitchParameter
+Required: False
+Position: Named
+```
+
 ### -UseApplyPatchTool
 If you want to use the Apply Patch built-in tool, Should specify this switch as enabled.
 
@@ -1061,6 +1082,15 @@ Position: Named
 
 ### -ReasoningMode
 Sets the reasoning execution mode, such as `standard` or `pro`. Supported modes depend on the model. If omitted, the API selects the default mode.
+
+```yaml
+Type: String
+Required: False
+Position: Named
+```
+
+### -ReasoningPersistentDeadline
+Enables [persistent reasoning (beta)](https://developers.openai.com/api/docs/guides/persistent-reasoning) on supporting models such as `gpt-6.3-astra`. The only deadline currently supported is `24h`. The model can finish earlier. Queue time and time spent waiting for tools count toward the deadline. Persistent reasoning can increase token usage and cost.
 
 ```yaml
 Type: String

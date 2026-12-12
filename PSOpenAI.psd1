@@ -73,6 +73,7 @@
         'Get-Response',
         'Get-ResponseInputItem',
         'Remove-Response',
+        'Stop-Response',
         'Request-ResponseCompaction',
         #### Conversations ####
         'New-Conversation',

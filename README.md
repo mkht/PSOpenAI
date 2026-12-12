@@ -56,6 +56,7 @@ Guide: [How to use Chat](/Guides/How_to_use_Chat.md)
 + [Request-Response](/Docs/Request-Response.md)
 + [Get-Response](/Docs/Get-Response.md)
 + [Remove-Response](/Docs/Remove-Response.md)
++ [Stop-Response](/Docs/Stop-Response.md)
 + [Get-ResponseInputItem](/Docs/Get-ResponseInputItem.md)
 + [Request-ResponseCompaction](/Docs/Request-ResponseCompaction.md)
 
