@@ -91,6 +91,8 @@ function Request-Response {
         #region Video input
         [Parameter()]
         [ValidateNotNullOrEmpty()]
+        [ValidateLength(1, 128)]
+        [ValidatePattern('\A[a-zA-Z0-9_-]*\z', Options = 'None')]
         [string[]]$VideoFileId,
         #endregion Video input
 
@@ -1177,7 +1179,7 @@ function Request-Response {
                 $mimeType = if ($isPcm) { 'audio/pcm' } else { 'audio/webm' }
                 $audioPart.audio_url = Convert-FileToDataURL -File $audio -DefaultMimeType $mimeType -ErrorAction Stop
             }
-            elseif ($audio -cmatch '\Afile[-_][a-zA-Z0-9_-]+\z') {
+            elseif ($audio -cmatch '\A[a-zA-Z0-9_-]*\z') {
                 $audioPart.file_id = $audio
                 $isPcm = $PSBoundParameters.ContainsKey('InputAudioSampleRate')
             }

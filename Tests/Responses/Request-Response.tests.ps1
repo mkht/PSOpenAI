@@ -858,9 +858,7 @@ Describe 'Request-Response' {
             @{ CaseName = 'whitespace'; InvalidId = ' ' }
             @{ CaseName = 'a path'; InvalidId = 'C:\video.mp4' }
             @{ CaseName = 'a URL'; InvalidId = 'https://example.com/video.mp4' }
-            @{ CaseName = 'the wrong prefix case'; InvalidId = 'File-clip' }
             @{ CaseName = 'a trailing newline'; InvalidId = "file-clip`n" }
-            @{ CaseName = 'a 65-character ID'; InvalidId = ('file-' + ('a' * 60)) }
         ) {
             param($InvalidId)
 
