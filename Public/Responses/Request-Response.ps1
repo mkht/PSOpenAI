@@ -42,6 +42,7 @@ function Request-Response {
             'gpt-6.1-terra',
             'gpt-6.2-astra',
             'gpt-6.2-sol',
+            'gpt-6.3-astra',
             'o3',
             'o3-pro',
             'chat-latest'
@@ -75,6 +76,25 @@ function Request-Response {
         [Parameter()]
         [string[]]$Files,
         #endregion File input
+
+        #region Audio input
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [Alias('input_audio')]
+        [string[]]$InputAudio,
+
+        [Parameter()]
+        [ValidateRange(8000, 48000)]
+        [int]$InputAudioSampleRate,
+        #endregion Audio input
+
+        #region Video input
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [ValidateLength(1, 128)]
+        [ValidatePattern('\A[a-zA-Z0-9_-]*\z', Options = 'None')]
+        [string[]]$VideoFileId,
+        #endregion Video input
 
         #region Tools
         [Parameter()]
@@ -172,6 +192,11 @@ function Request-Response {
         [Parameter()]
         [string]$WebSearchUserLocationTimeZone,
         #endregion Web Search
+
+        #region Video Read
+        [Parameter()]
+        [switch]$UseVideoReadTool,
+        #endregion Video Read
 
         #region Computer use
         [Parameter()]
@@ -560,6 +585,26 @@ function Request-Response {
     )
 
     begin {
+        if ($PSBoundParameters.ContainsKey('VideoFileId') -and -not $UseVideoReadTool) {
+            throw 'VideoFileId requires UseVideoReadTool.'
+        }
+        if ($UseVideoReadTool) {
+            if ($CustomTools.type -contains 'video_read') {
+                throw 'UseVideoReadTool cannot be combined with a video_read tool in CustomTools.'
+            }
+            if ($PSBoundParameters.ContainsKey('Conversation')) {
+                throw 'UseVideoReadTool cannot be combined with Conversation. Use History for local conversation history.'
+            }
+            if ($Background) {
+                if (-not $PSBoundParameters.ContainsKey('Store') -or $Store) {
+                    throw 'Background mode with UseVideoReadTool requires explicit -Store $false.'
+                }
+                if ($PSBoundParameters.ContainsKey('PreviousResponseId')) {
+                    throw 'Background mode with UseVideoReadTool cannot be combined with PreviousResponseId.'
+                }
+            }
+        }
+
         # Get API context
         $OpenAIParameter = Get-OpenAIAPIParameter -EndpointName 'Responses' -Parameters $PSBoundParameters -ErrorAction Stop
 
@@ -851,6 +896,15 @@ function Request-Response {
             $Tools += $WebSearchTool
         }
 
+        #region Video Read
+        if ($UseVideoReadTool) {
+            $Tools += @{
+                type      = 'video_read'
+                execution = 'server'
+            }
+        }
+        #endregion Video Read
+
         #region Computer Use
         if ($UseComputerUseTool) {
             # Computer Use should be used with 'truncation=auto'
@@ -1109,6 +1163,36 @@ function Request-Response {
             content = @()
         }
 
+        # Put recordings before the question so subsequent prompts can reuse the prefix.
+        foreach ($audio in $InputAudio) {
+            $audioPart = @{ type = 'input_audio' }
+            if (Test-Path -LiteralPath $audio -PathType Leaf) {
+                $extension = [System.IO.Path]::GetExtension($audio).ToLowerInvariant()
+                $isPcm = $extension -eq '.pcm'
+                if ($isPcm -and -not $InputAudioSampleRate) {
+                    throw 'Raw PCM audio requires InputAudioSampleRate.'
+                }
+                if ($extension -notin ('.wav', '.mp3', '.m4a', '.webm', '.ogg', '.pcm')) {
+                    throw "Unsupported audio extension '$extension'. Use WAV, MP3, M4A, WebM, Ogg, or PCM."
+                }
+                # The shared MIME table handles the other containers. WebM here is audio.
+                $mimeType = if ($isPcm) { 'audio/pcm' } else { 'audio/webm' }
+                $audioPart.audio_url = Convert-FileToDataURL -File $audio -DefaultMimeType $mimeType -ErrorAction Stop
+            }
+            elseif ($audio -cmatch '\A[a-zA-Z0-9_-]*\z') {
+                $audioPart.file_id = $audio
+                $isPcm = $PSBoundParameters.ContainsKey('InputAudioSampleRate')
+            }
+            else {
+                throw 'InputAudio requires a local audio file or an uploaded file ID. Remote URLs are not supported.'
+            }
+
+            if ($isPcm) {
+                $audioPart.format = @{ type = 'audio/pcm'; sample_rate = $InputAudioSampleRate }
+            }
+            $usermsg.content += [pscustomobject]$audioPart
+        }
+
         # Text message
         if (-not [string]::IsNullOrWhiteSpace($Message)) {
             $usermsg.content += [pscustomobject]@{type = 'input_text'; text = $Message }
@@ -1183,6 +1267,15 @@ function Request-Response {
                 }
 
                 $usermsg.content += $imageContent
+            }
+        }
+
+        # Video input
+        foreach ($videoId in $VideoFileId) {
+            $usermsg.content += [pscustomobject]@{
+                type      = 'input_video_reference'
+                execution = 'server'
+                file_id   = $videoId
             }
         }
 

@@ -694,6 +694,179 @@ Describe 'Request-Response' {
             Should -InvokeVerifiable
         }
 
+        It 'Preserves mixed audio sources before text and other media' {
+            $Paths = foreach ($Ext in 'wav', 'MP3', 'm4a', 'webm', 'ogg') {
+                $Path = Join-Path $TestDrive "clip.$Ext"
+                [IO.File]::WriteAllBytes($Path, [byte[]](1, 2, 3))
+                $Path
+            }
+            $Sources = @($Paths[0], 'file-recording') + $Paths[1..4]
+            $Result = Request-Response -InputAudio $Sources -Message 'Compare' -Images 'file-image' `
+                -UseVideoReadTool -VideoFileId 'file-video' -OutputRawResponse -ErrorAction Stop
+            $Parts = $Result.Body.input[0].content
+            ($Parts.type -join ',') | Should -BeExactly 'input_audio,input_audio,input_audio,input_audio,input_audio,input_audio,input_text,input_image,input_video_reference'
+            $Parts[1].file_id | Should -BeExactly 'file-recording'
+            $Parts[1].PSObject.Properties.Name | Should -Not -Contain 'audio_url'
+            $Parts[0].PSObject.Properties.Name | Should -Not -Contain 'file_id'
+            $Parts[1].PSObject.Properties.Name | Should -Not -Contain 'format'
+            ($Parts[0, 2, 3, 4, 5].audio_url -join ' ') | Should -BeExactly 'data:audio/wav;base64,AQID data:audio/mpeg;base64,AQID data:audio/mp4;base64,AQID data:audio/webm;base64,AQID data:audio/ogg;base64,AQID'
+        }
+
+        It 'Applies <Rate> Hz to PCM and file IDs only' -TestCases @(
+            @{ Rate = 8000 }
+            @{ Rate = 48000 }
+        ) {
+            param($Rate)
+
+            $Path = Join-Path $TestDrive 'clip.pcm'
+            [IO.File]::WriteAllBytes($Path, [byte[]](0, 0))
+            $Result = Request-Response -InputAudio $Path, (Join-Path $script:TestData 'voice_japanese.mp3'), 'file-pcm' `
+                -InputAudioSampleRate $Rate -OutputRawResponse -ErrorAction Stop
+            $Parts = $Result.Body.input[0].content
+            $Parts[0].audio_url | Should -BeExactly 'data:audio/pcm;base64,AAA='
+            $Parts[1].PSObject.Properties.Name | Should -Not -Contain 'format'
+            foreach ($Part in $Parts[0, 2]) {
+                $Part.format.type | Should -BeExactly 'audio/pcm'
+                $Part.format.sample_rate | Should -Be $Rate
+            }
+        }
+
+        It 'Rejects invalid audio inputs before sending a request' {
+            $Pcm = Join-Path $TestDrive 'raw.pcm'
+            [IO.File]::WriteAllBytes($Pcm, [byte[]](0, 0))
+            foreach ($Source in $Pcm, (Join-Path $TestDrive 'missing.mp3'), (Join-Path $script:TestData 'google.png'), 'https://example.com/test.mp3') {
+                { Request-Response -InputAudio $Source -ErrorAction Stop } | Should -Throw
+            }
+            foreach ($Rate in 7999, 48001) {
+                { Request-Response -InputAudio $Pcm -InputAudioSampleRate $Rate -ErrorAction Stop } | Should -Throw -ErrorId 'ParameterArgumentValidationError,Request-Response'
+            }
+            Should -Invoke Invoke-OpenAIHttpRequest -ModuleName $script:ModuleName -Times 0 -Exactly -Scope It
+        }
+
+        It 'Retains audio in history for follow-ups and compaction' {
+            Mock -ModuleName $script:ModuleName Invoke-OpenAIHttpRequest -ParameterFilter {
+                $Body.input.Count -eq 1 -and $Body.input[0].content[0].type -eq 'input_audio'
+            } { '{"status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Japanese"}]}]}' }
+
+            $First = Request-Response -InputAudio 'file-speech' -Message 'Language?' -ErrorAction Stop
+            $First.LastUserMessage | Should -BeExactly 'Language?'
+            $Next = Request-Response -History $First.History -Message 'Summarize' -OutputRawResponse -ErrorAction Stop
+            $Compact = Request-ResponseCompaction -History $First.History -OutputRawResponse -ErrorAction Stop
+            foreach ($Request in $Next, $Compact) {
+                $Request.Body.input[0].content[0].file_id | Should -BeExactly 'file-speech'
+                $Request.Body.input[1].content[0].text | Should -BeExactly 'Japanese'
+            }
+        }
+
+        It 'Combines hosted video references with text, files, images, and other tools' {
+            $SecondVideoId = 'file_' + ('B' * 59)
+            $Result = Request-Response -Message 'Compare the clips' -Model 'gpt-6.3-astra' `
+                -Files 'file-report' -Images 'https://example.com/image.png' `
+                -VideoFileId 'file-clipA', $SecondVideoId -UseVideoReadTool -UseWebSearchTool `
+                -OutputRawResponse -ErrorAction Stop
+
+            $Body = $Result.Body | ConvertTo-Json -Depth 20 | ConvertFrom-Json
+            $Body.tools | Should -HaveCount 2
+            $VideoTool = @($Body.tools | Where-Object type -CEQ 'video_read')
+            $VideoTool | Should -HaveCount 1
+            $VideoTool[0].execution | Should -BeExactly 'server'
+            $Body.tools.type | Should -Contain 'web_search'
+            $Body.input | Should -HaveCount 1
+            $Body.input[0].role | Should -BeExactly 'user'
+            $Parts = $Body.input[0].content
+            ($Parts.type -join ',') | Should -BeExactly 'input_text,input_file,input_image,input_video_reference,input_video_reference'
+            $Parts[3].execution | Should -BeExactly 'server'
+            $Parts[3].file_id | Should -BeExactly 'file-clipA'
+            $Parts[4].execution | Should -BeExactly 'server'
+            $Parts[4].file_id | Should -BeExactly $SecondVideoId
+        }
+
+        It 'Keeps video references and server read items in history for follow-ups and compaction' {
+            Mock -ModuleName $script:ModuleName Invoke-OpenAIHttpRequest -ParameterFilter {
+                -not $Stream -and $Body.input.Count -eq 1 -and $Body.input[0].content[0].type -eq 'input_video_reference'
+            } { @'
+{
+  "id": "resp_video",
+  "model": "gpt-6.3-astra",
+  "status": "completed",
+  "output": [
+    {"type": "video_read_call", "id": "vrc_example", "call_id": "call_video", "execution": "server", "file_id": "file-clip", "start_seconds": 0, "end_seconds": 1, "modalities": ["frames"], "status": "completed"},
+    {"type": "video_read_call_output", "call_id": "call_video", "execution": "server", "output": "The requested frames were unavailable.", "status": "completed"}
+  ]
+}
+'@ }
+            $First = Request-Response -Model 'gpt-6.3-astra' -VideoFileId 'file-clip' -UseVideoReadTool -ErrorAction Stop
+            $First.History | Should -HaveCount 3
+            ($First.History.type -join ',') | Should -BeExactly 'message,video_read_call,video_read_call_output'
+            $First.History[0].content[0].file_id | Should -BeExactly 'file-clip'
+            $First.History[1].call_id | Should -BeExactly $First.History[2].call_id
+            $First.History[2].output | Should -BeExactly 'The requested frames were unavailable.'
+
+            $FollowUp = Request-Response -Model 'gpt-6.3-astra' -Message 'Check the next second' `
+                -History $First.History -UseVideoReadTool -Background -Store $false -OutputRawResponse -ErrorAction Stop
+            $FollowUp.Body.tools[0].type | Should -BeExactly 'video_read'
+            $FollowUp.Body.background | Should -BeTrue
+            $FollowUp.Body.Contains('store') | Should -BeTrue
+            $FollowUp.Body.store | Should -BeFalse
+            $FollowUp.Body.input[-1].content | Should -HaveCount 1
+            $FollowUp.Body.input[-1].content[0].type | Should -BeExactly 'input_text'
+
+            $ExpectedHistory = ConvertTo-Json -InputObject $First.History -Depth 20 -Compress
+            ConvertTo-Json -InputObject $FollowUp.Body.input[0..2] -Depth 20 -Compress | Should -BeExactly $ExpectedHistory
+            $Compaction = Request-ResponseCompaction -Model 'gpt-6.3-astra' -History $First.History -OutputRawResponse -ErrorAction Stop
+            ConvertTo-Json -InputObject $Compaction.Body.input -Depth 20 -Compress | Should -BeExactly $ExpectedHistory
+        }
+
+        It 'Sends a stored response follow-up with just text and the explicit video tool' {
+            $Result = Request-Response -Message 'What happened next?' -PreviousResponseId 'resp_video' `
+                -UseVideoReadTool -OutputRawResponse -ErrorAction Stop
+
+            $Result.Body.previous_response_id | Should -BeExactly 'resp_video'
+            $Result.Body.tools | Should -HaveCount 1
+            $Result.Body.tools[0].type | Should -BeExactly 'video_read'
+            $Result.Body.input[0].content | Should -HaveCount 1
+            $Result.Body.input[0].content[0].type | Should -BeExactly 'input_text'
+        }
+
+        It 'Leaves video tool selection to CustomTools or the explicit switch' {
+            $Default = Request-Response -Message 'Hello' -OutputRawResponse -ErrorAction Stop
+            $Default.Body.Contains('tools') | Should -BeFalse
+
+            $Custom = Request-Response -Message 'Hello' -UseVideoReadTool:$false `
+                -CustomTools @{ type = 'video_read'; execution = 'client' } -OutputRawResponse -ErrorAction Stop
+            $Custom.Body.tools | Should -HaveCount 1
+            $Custom.Body.tools[0].type | Should -BeExactly 'video_read'
+            $Custom.Body.tools[0].execution | Should -BeExactly 'client'
+        }
+
+        It 'Rejects <CaseName> before sending a video request' -TestCases @(
+            @{ CaseName = 'a video ID with the switch omitted'; Options = @{ VideoFileId = 'file-clip' }; Message = 'VideoFileId requires UseVideoReadTool.' }
+            @{ CaseName = 'a video ID with the switch set to false'; Options = @{ VideoFileId = 'file-clip'; UseVideoReadTool = $false }; Message = 'VideoFileId requires UseVideoReadTool.' }
+            @{ CaseName = 'a duplicate CustomTools entry'; Options = @{ UseVideoReadTool = $true; CustomTools = @(@{ type = 'web_search' }, @{ type = 'video_read'; execution = 'server' }) }; Message = 'UseVideoReadTool cannot be combined with a video_read tool in CustomTools.' }
+            @{ CaseName = 'Conversation'; Options = @{ UseVideoReadTool = $true; Conversation = 'conv_123' }; Message = 'UseVideoReadTool cannot be combined with Conversation. Use History for local conversation history.' }
+            @{ CaseName = 'Background without Store'; Options = @{ UseVideoReadTool = $true; Background = $true }; Message = 'Background mode with UseVideoReadTool requires explicit -Store $false.' }
+            @{ CaseName = 'Background with Store set to true'; Options = @{ UseVideoReadTool = $true; Background = $true; Store = $true }; Message = 'Background mode with UseVideoReadTool requires explicit -Store $false.' }
+            @{ CaseName = 'Background with PreviousResponseId'; Options = @{ UseVideoReadTool = $true; Background = $true; Store = $false; PreviousResponseId = 'resp_video' }; Message = 'Background mode with UseVideoReadTool cannot be combined with PreviousResponseId.' }
+        ) {
+            param($Options, $Message)
+
+            { Request-Response -Message 'Inspect the video' @Options -ErrorAction Stop } | Should -Throw $Message
+            Should -Invoke Invoke-OpenAIHttpRequest -ModuleName $script:ModuleName -Times 0 -Exactly -Scope It
+        }
+
+        It 'Rejects <CaseName> passed as VideoFileId' -TestCases @(
+            @{ CaseName = 'whitespace'; InvalidId = ' ' }
+            @{ CaseName = 'a path'; InvalidId = 'C:\video.mp4' }
+            @{ CaseName = 'a URL'; InvalidId = 'https://example.com/video.mp4' }
+            @{ CaseName = 'a trailing newline'; InvalidId = "file-clip`n" }
+        ) {
+            param($InvalidId)
+
+            { Request-Response -Message 'Inspect the videos' -VideoFileId 'file-valid', $InvalidId -UseVideoReadTool -ErrorAction Stop } |
+                Should -Throw -ErrorId 'ParameterArgumentValidationError,Request-Response'
+            Should -Invoke Invoke-OpenAIHttpRequest -ModuleName $script:ModuleName -Times 0 -Exactly -Scope It
+        }
+
         It 'Serializes prompt cache diagnostics, prewarming, MCP tunnels, and GPT Image 2.5 options' {
             {
                 $script:Result = Request-Response `
@@ -800,6 +973,54 @@ Describe 'Request-Response' {
 
             # To avoid api rate limit
             Start-Sleep -Seconds 3
+        }
+
+        It 'Identifies the spoken language from <Source> audio input' -TestCases @(
+            @{ Source = 'inline' }
+            @{ Source = 'uploaded' }
+        ) {
+            param($Source)
+
+            $Recording = Join-Path $script:TestData 'voice_japanese.mp3'
+            $Upload = $null
+            try {
+                if ($Source -eq 'uploaded') {
+                    $Upload = Add-OpenAIFile -File $Recording -Purpose user_data -ErrorAction Stop
+                    $Upload.id | Should -Not -BeNullOrEmpty
+                    $Recording = $Upload.id
+                }
+                $Result = Request-Response -Model 'gpt-6.3-astra' -InputAudio $Recording `
+                    -Message 'Identify the spoken language. Reply only with its English name.' `
+                    -ReasoningEffort low -MaxOutputTokens 512 -Store $false -TimeoutSec 120 -ErrorAction Stop
+
+                $Result.status | Should -Be 'completed'
+                $Result.output_text.Trim() | Should -Match '^Japanese[.]?$'
+            }
+            finally {
+                if ($Upload.id) {
+                    Remove-OpenAIFile -FileId $Upload.id -ErrorAction Stop
+                }
+            }
+        }
+
+        It 'Reads uploaded video frames in chronological order' {
+            $Video = Add-OpenAIFile -File (Join-Path $script:TestData 'video-read.mp4') -Purpose user_data -ErrorAction Stop
+            $Video.id | Should -Not -BeNullOrEmpty
+            try {
+                $Result = Request-Response -Model 'gpt-6.3-astra' -UseVideoReadTool -VideoFileId $Video.id `
+                    -Message 'Use video_read to inspect the frames at 1 and 3 seconds. Reply with only the two English color names in chronological order.' `
+                    -ReasoningEffort low -MaxOutputTokens 1024 -Store $false -TimeoutSec 120 -ErrorAction Stop
+
+                $Result.status | Should -Be 'completed'
+                $Calls = @($Result.output | Where-Object type -EQ 'video_read_call')
+                $Calls.Count | Should -BeGreaterThan 0
+                $ReadResults = @($Result.output | Where-Object { $_.type -eq 'video_read_call_output' -and $_.execution -eq 'server' -and $_.status -eq 'completed' })
+                $ReadResults.call_id | Should -Contain $Calls[0].call_id
+                $Result.output_text | Should -Match '(?is)\bblue\b.*\byellow\b'
+            }
+            finally {
+                Remove-OpenAIFile -FileId $Video.id -ErrorAction Stop
+            }
         }
 
         It 'Simple chat response' {

@@ -42,6 +42,7 @@ function Request-ResponseCompaction {
             'gpt-6.1-terra',
             'gpt-6.2-astra',
             'gpt-6.2-sol',
+            'gpt-6.3-astra',
             'o3',
             'o3-pro',
             'chat-latest'

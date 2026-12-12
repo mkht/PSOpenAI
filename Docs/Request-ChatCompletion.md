@@ -430,7 +430,7 @@ Default value: medium
 ```
 
 ### -ReasoningEffort
-Constrains effort on reasoning for reasoning models. Supported values are `none`, `minimal`, `low`, `medium`, `high`, and `xhigh`.  
+Constrains effort on reasoning for reasoning models. Supported values are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`.  
 Reducing reasoning effort can result in faster responses and fewer tokens used on reasoning in a response.
 
 ```yaml
